@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<h3>Recycle Bin</h3>
+<p>Used space in Recycle Bin: {{ human_size(recycle_bytes) }}</p>
+
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead class="table-dark">
+      <tr>
+        <th>Name</th>
+        <th>Size</th>
+        <th>Deleted At</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for file in files %}
+      <tr class="file-row">
+        <td>{{ file.filename_orig }}</td>
+        <td>{{ human_size(file.size) }}</td>
+        <td>{{ file.deleted_at }}</td>
+        <td>
+          <form action="{{ url_for('restore_file', file_id=file.id) }}" method="POST" style="display:inline;">
+            <button class="btn btn-sm btn-info"><i class="bi bi-arrow-counterclockwise"></i></button>
+          </form>
+          <form action="{{ url_for('permanent_delete', file_id=file.id) }}" method="POST" style="display:inline;">
+            <button class="btn btn-sm btn-danger"><i class="bi bi-x-circle"></i></button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

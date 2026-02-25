@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Admin — Mini Google Drive</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="brand">Mini Google Drive — Admin</div>
+    <div class="nav-actions">
+      <a href="{{ url_for('dashboard') }}" class="btn small">Back</a>
+      <a href="{{ url_for('logout') }}" class="btn small">Logout</a>
+    </div>
+  </nav>
+  <main class="container">
+    <section class="panel">
+      <h3>Users</h3>
+      <table class="admin-table">
+        <thead><tr><th>Username</th><th>Admin</th><th>Created</th><th>Usage</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u.username }}</td>
+            <td>{{ 'Yes' if u.is_admin else 'No' }}</td>
+            <td>{{ u.created_at }}</td>
+            <td>{{ u.usage }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block content %}
+<h3>Welcome, {{ session['username'] }}!</h3>
+
+<!-- Storage info -->
+<div class="row mb-3 mt-3">
+  <div class="col-md-6">
+    <div class="progress mb-2">
+      <div class="progress-bar" role="progressbar" style="width: {{ (used_bytes/total_bytes)*100 }}%" aria-valuenow="{{ used_bytes }}" aria-valuemin="0" aria-valuemax="{{ total_bytes }}">
+        {{ human_size(used_bytes) }} / {{ human_size(total_bytes) }}
+      </div>
+    </div>
+    <small>Used Storage</small>
+  </div>
+  <div class="col-md-6">
+    <div class="progress mb-2">
+      <div class="progress-bar bg-warning" role="progressbar" style="width: {{ (recycle_bytes/total_bytes)*100 }}%" aria-valuenow="{{ recycle_bytes }}" aria-valuemin="0" aria-valuemax="{{ total_bytes }}">
+        {{ human_size(recycle_bytes) }}
+      </div>
+    </div>
+    <small>Recycle Bin</small>
+  </div>
+</div>
+
+<!-- Upload form -->
+<form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data" class="mb-3">
+  <div class="input-group">
+    <input type="file" class="form-control" name="file" required>
+    <button class="btn btn-primary">Upload</button>
+  </div>
+</form>
+
+<!-- Files table -->
+<div class="table-responsive">
+  <table class="table table-hover align-middle">
+    <thead class="table-dark">
+      <tr>
+        <th>Name</th>
+        <th>Size</th>
+        <th>Uploaded At</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for file in files %}
+      <tr class="file-row">
+        <td>{{ file.filename_orig }}</td>
+        <td>{{ human_size(file.size) }}</td>
+        <td>{{ file.uploaded_at }}</td>
+        <td>
+          <a href="{{ url_for('download_file', file_id=file.id) }}" class="btn btn-sm btn-success"><i class="bi bi-download"></i></a>
+          <form action="{{ url_for('delete_file', file_id=file.id) }}" method="POST" style="display:inline;">
+            <button class="btn btn-sm btn-warning"><i class="bi bi-trash"></i></button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

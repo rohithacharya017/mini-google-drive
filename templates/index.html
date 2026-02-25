@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mini Google Drive — {{ user }}</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="brand">Mini Google Drive</div>
+    <div class="nav-actions">
+      <span class="muted">Hello, {{ user }}</span>
+      <a href="{{ url_for('admin') }}" class="link" {% if not session.is_admin %}style="display:none"{% endif %}>Admin</a>
+      <a href="{{ url_for('logout') }}" class="btn small">Logout</a>
+      <button id="themeToggle" class="btn small">🌗</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Storage info -->
+    <section class="panel top-panel">
+      <div>
+        <h3>Storage</h3>
+        <p>{{ used }} used • Quota: {{ quota }}</p>
+        <div class="progress-bar"><div class="progress" style="width: {{ percent }}%"></div></div>
+      </div>
+      <!-- Upload & create folder -->
+      <div class="upload-block">
+        <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data" id="uploadForm">
+          <select name="folder">
+            <option value="">Root</option>
+            {% for item in items %}
+              {% if item.type=='folder' %}
+                <option value="{{ item.name }}">{{ item.name }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          <label class="file-label">
+            <input type="file" name="file" required>
+            <span class="file-text">Choose file</span>
+          </label>
+          <button class="btn primary" type="submit">Upload</button>
+        </form>
+        <form action="{{ url_for('create_folder') }}" method="POST" style="margin-top:10px;">
+          <input type="text" name="foldername" placeholder="New folder name" required>
+          <input type="hidden" name="current_path" value="{{ current_path }}">
+          <button class="btn small" type="submit">Create Folder</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Breadcrumb -->
+    <section class="panel breadcrumb">
+      <a href="{{ url_for('dashboard') }}">Root</a>
+      {% set path_accum="" %}
+      {% for part in parts %}
+        {% set path_accum = path_accum + part + "/" %}
+        &gt; <a href="{{ url_for('dashboard', current_path=path_accum.rstrip('/')) }}">{{ part }}</a>
+      {% endfor %}
+    </section>
+
+    <!-- Search + View Toggle -->
+    <section class="panel search-panel">
+      <input id="search" type="text" placeholder="Search files/folders..." />
+      <div class="view-toggle">
+        <button id="gridBtn" class="btn small active">Grid</button>
+        <button id="listBtn" class="btn small">List</button>
+      </div>
+    </section>
+
+    <!-- Files/Folders -->
+    <section class="panel files-panel" id="filesContainer">
+      {% if items|length == 0 %}
+        <div class="muted">No files or folders yet — upload or create one.</div>
+      {% endif %}
+      <div id="grid" class="grid-view">
+        {% for f in items %}
+        <div class="file-card" data-name="{{ f.name|lower }}">
+          <div class="file-icon">
+            {% if f.type=='folder' %}
+              📁
+            {% else %}
+              {% set ext=f.name.rsplit('.',1)[1]|lower %}
+              {% if ext in ['png','jpg','jpeg','gif'] %}🖼️
+              {% elif ext=='pdf' %}📄
+              {% elif ext in ['mp4','mov','avi'] %}🎬
+              {% elif ext in ['mp3','wav'] %}🎵
+              {% elif ext in ['doc','docx'] %}📝
+              {% elif ext in ['ppt','pptx'] %}📊
+              {% elif ext in ['xls','xlsx','csv'] %}📈
+              {% else %}📦{% endif %}
+            {% endif %}
+          </div>
+          <div class="file-meta">
+            <div class="file-name">
+              {% if f.type=='folder' %}
+                <a href="{{ url_for('dashboard', current_path=(current_path + '/' + f.name).lstrip('/')) }}">{{ f.name }}</a>
+              {% else %}
+                <a href="{{ url_for('view_file', filepath=(current_path + '/' + f.name).lstrip('/')) }}">{{ f.name }}</a>
+              {% endif %}
+            </div>
+            {% if f.type=='file' %}<div class="file-sub muted">{{ f.size }} • {{ f.modified }}</div>{% endif %}
+          </div>
+          <div class="file-actions">
+            {% if f.type=='file' %}
+              <a class="btn tiny" href="{{ url_for('download', filename=(current_path + '/' + f.name).lstrip('/')) }}">Download</a>
+            {% endif %}
+            <a class="btn danger tiny" href="{{ url_for('delete', filename=(current_path + '/' + f.name).lstrip('/')) }}">Delete</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

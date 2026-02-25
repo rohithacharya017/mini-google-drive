@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Preview — {{ filename }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="brand">Preview</div>
+    <div class="nav-actions">
+      <a href="{{ url_for('dashboard') }}" class="btn small">Back</a>
+    </div>
+  </nav>
+  <main class="container" style="text-align:center; margin-top:50px;">
+    {% if ext in ['png','jpg','jpeg','gif'] %}
+      <img src="{{ url_for('download', filename=filename) }}" style="max-width:90%; max-height:80vh;" />
+    {% elif ext=='pdf' %}
+      <iframe src="{{ url_for('download', filename=filename) }}" width="90%" height="600px"></iframe>
+    {% elif ext in ['mp4','mov','avi'] %}
+      <video width="80%" height="400" controls><source src="{{ url_for('download', filename=filename) }}"></video>
+    {% elif ext in ['mp3','wav'] %}
+      <audio controls><source src="{{ url_for('download', filename=filename) }}"></audio>
+    {% else %}
+      <p>Preview unavailable. <a href="{{ url_for('download', filename=filename) }}">Download file</a></p>
+    {% endif %}
+  </main>
+</body>
+</html>

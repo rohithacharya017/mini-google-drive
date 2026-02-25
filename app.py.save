@@ -1,0 +1,181 @@
+# app.py
+import os
+from flask import Flask, request, redirect, url_for, send_from_directory, \                  render_template_string, session, flash
+from werkzeug.utils import secure_filename
+from functools import wraps
+
+# ---------- CONFIG ----------
+UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "uploads")
+ALLOWED_EXT = set([
+    "txt","pdf","png","jpg","jpeg","gif","zip","rar","doc","docx","ppt","pptx",
+    "xls","xlsx","mp4","mp3"
+])
+SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "adminpass")
+# default 30 GB quota (change via env TOTAL_QUOTA_BYTES)
+TOTAL_QUOTA = int(os.environ.get("TOTAL_QUOTA_BYTES", str(30 * 1024**3)))
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+app = Flask(__name__)
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+app.secret_key = SECRET_KEY
+
+# ---------- HELPERS ----------
+def allowed_file(name):
+    return "." in name and name.rsplit(".", 1)[1].lower() in ALLOWED_EXT
+
+def human_size(n):
+    # convert bytes to human-friendly
+    for unit in ["B","KB","MB","GB","TB"]:
+        if n < 1024.0:
+            return f"{n:.2f} {unit}"
+        n /= 1024.0
+    return f"{n:.2f} PB"
+
+def used_space_bytes():
+    total = 0
+    for root, _, files in os.walk(app.config["UPLOAD_FOLDER"]):
+        for f in files:
+            total += os.path.getsize(os.path.join(root, f))
+    return total
+
+def login_required(f):
+    @wraps(f)
+    def wrapped(*args, **kwargs):
+        if "user" not in session:
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return wrapped
+
+# ---------- ROUTES ----------
+LOGIN_HTML = """
+<!doctype html>
+<title>Login</title>
+<h2>Login</h2>
+<form method="post">
+  <input name="username" placeholder="username" required>
+  <input name="password" placeholder="password" type="password" required>
+  <button type="submit">Login</button>
+</form>
+{% with messages = get_flashed_messages() %}
+  {% if messages %}<p style="color:red">{{ messages[0] }}</p>{% endif %}
+{% endwith %}
+"""
+
+INDEX_HTML = """
+<!doctype html>
+<title>Mini Drive</title>
+<h2>Mini Drive</h2>
+<p>Logged in as: {{ session.user }}</p>
+<p>Used: {{ used }} / {{ quota }}</p>
+<div style="width:300px;background:#eee;border:1px solid #ccc">
+  <div style="width:{{ percent }}%;background:#4caf50;height:12px"></div>
+</div>
+<hr>
+<form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data">
+  <input type="file" name="file" required>
+  <button type="submit">Upload</button>
+</form>
+{% with messages = get_flashed_messages() %}
+  {% if messages %}<p style="color:green">{{ messages[0] }}</p>{% endif %}
+{% endwith %}
+<hr>
+<table border="1" cellpadding="6">
+  <tr><th>Filename</th><th>Size</th><th>Actions</th></tr>
+  {% for f in files %}
+  <tr>
+    <td>{{ f.name }}</td>
+    <td>{{ f.size }}</td>
+    <td>
+      <a href="{{ url_for('download', filename=f.name) }}">Download</a>
+      <form method="post" action="{{ url_for('delete', filename=f.name) }}" style="display:inline">
+        <button type="submit" onclick="return confirm('Delete?')">Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<hr>
+<form action="{{ url_for('logout') }}"><button>Logout</button></form>
+"""
+
+@app.route("/login", methods=["GET","POST"])
+def login():
+    if request.method == "POST":
+        user = request.form.get("username")
+        pwd = request.form.get("password")
+        if user == ADMIN_USER and pwd == ADMIN_PASSWORD:
+            session["user"] = user
+            return redirect(url_for("index"))
+        flash("Invalid credentials")
+    return render_template_string(LOGIN_HTML)
+
+@app.route("/logout")
+def logout():
+    session.pop("user", None)
+    return redirect(url_for("login"))
+
+@app.route("/", methods=["GET"])
+@login_required
+def index():
+    files = []
+    for fname in os.listdir(app.config["UPLOAD_FOLDER"]):
+        path = os.path.join(app.config["UPLOAD_FOLDER"], fname)
+        if os.path.isfile(path):
+            files.append({"name": fname, "size": human_size(os.path.getsize(path))})
+    used = used_space_bytes()
+    percent = int((used / TOTAL_QUOTA) * 100) if TOTAL_QUOTA else 0
+    return render_template_string(INDEX_HTML, files=files, used=human_size(used),
+                                  quota=human_size(TOTAL_QUOTA), percent=percent)
+
+@app.route("/upload", methods=["POST"])
+@login_required
+def upload():
+    if "file" not in request.files:
+        flash("No file part")
+        return redirect(url_for("index"))
+    file = request.files["file"]
+    if file.filename == "":
+        flash("No file selected")
+        return redirect(url_for("index"))
+    if not allowed_file(file.filename):
+        flash("File type not allowed")
+        return redirect(url_for("index"))
+    # determine size (works for typical FileStorage)
+    try:
+        stream = file.stream
+        stream.seek(0, os.SEEK_END)
+        fsize = stream.tell()
+        stream.seek(0)
+    except Exception:
+        fsize = 0
+    if used_space_bytes() + fsize > TOTAL_QUOTA:
+        flash("Not enough storage left")
+        return redirect(url_for("index"))
+    filename = secure_filename(file.filename)
+    save_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+    file.save(save_path)
+    flash("Uploaded")
+    return redirect(url_for("index"))
+
+@app.route("/download/<path:filename>")
+@login_required
+def download(filename):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=True)
+
+@app.route("/delete/<path:filename>", methods=["POST"])
+@login_required
+def delete(filename):
+    path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+    if os.path.isfile(path):
+        os.remove(path)
+        flash("Deleted")
+    else:
+        flash("File not found")
+    return redirect(url_for("index"))
+
+# ---------- RUN ----------
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=True)
